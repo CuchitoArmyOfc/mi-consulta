@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUNAT - Por DNI</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<style>
+body{ background:#101820; font-family:Segoe UI; color:white; }
+.card{ background:#1d2733; border:none; border-radius:15px; box-shadow:0 0 20px rgba(0,0,0,.4); }
+.form-control{ background:#2a3644; border:none; color:white; height:50px; }
+.form-control:focus{ background:#2a3644; color:white; box-shadow:none; border:1px solid #0d6efd; }
+.btn-search{ height:50px; font-size:20px; font-weight:bold; }
+#resultado{ display:none; }
+.dato{ font-size:18px; margin-bottom:12px; }
+.dato b{ color:#7ab8ff; }
+.spinner{ display:none; }
+.menu{ margin-bottom:20px; }
+.menu a{ color:#aaa; text-decoration:none; margin:0 10px; font-weight:bold; font-size:16px; transition:.2s; }
+.menu a:hover{ color:white; }
+.menu a.activo{ color:#0d6efd; }
+.ficha-titulo{ background:#2e6da4; color:white; padding:12px 20px; font-weight:bold; font-size:18px; border-radius:10px; margin-bottom:20px; }
+.dato-verde{ background:#233524; padding:10px 12px; border-radius:8px; margin-bottom:12px; font-size:18px; }
+.dato-verde b{ color:#7fd88a; }
+.dato-verde span{ color:#7fd88a; font-weight:bold; }
+.telegram-flotante{ position:fixed; bottom:25px; right:25px; background:#229ED9; color:white; width:60px; height:60px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:28px; box-shadow:0 4px 15px rgba(0,0,0,.4); text-decoration:none; transition:.3s; z-index:9999; }
+.telegram-flotante:hover{ background:#1c8bc0; color:white; transform:scale(1.1); }
+.creditos{ text-align:center; margin-top:30px; padding:15px; color:#888; font-size:14px; }
+.creditos a{ color:#229ED9; text-decoration:none; font-weight:bold; }
+.creditos a:hover{ color:#4fc3f7; }
+</style>
+</head>
+<body>
+<div class="container mt-5">
+
+    <div class="text-center menu">
+        <a href="/"><i class="fa-solid fa-id-card"></i> DNI</a>
+        <a href="/nombres"><i class="fa-solid fa-user"></i> Nombres</a>
+        <a href="/sunat/ruc"><i class="fa-solid fa-building"></i> SUNAT RUC</a>
+        <a href="/sunat/dni" class="activo"><i class="fa-solid fa-id-card"></i> SUNAT DNI</a>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card p-4">
+                <h3 class="text-center mb-4"><i class="fa-solid fa-id-card"></i> Consulta SUNAT por DNI</h3>
+                <input type="text" id="dni" class="form-control mb-3" placeholder="Ingrese DNI (8 dígitos)" maxlength="8">
+                <button class="btn btn-success btn-search" onclick="buscar()">Buscar</button>
+                <div class="text-center mt-3 spinner"><div class="spinner-border text-primary"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row justify-content-center mt-4">
+        <div class="col-lg-8">
+            <div class="card p-4" id="resultado">
+                <div class="ficha-titulo">Resultado de la Búsqueda</div>
+                <div id="contenido"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="creditos">
+        Desarrollado por <a href="https://t.me/FantasminDox" target="_blank"><i class="fa-brands fa-telegram"></i> @FantasminDox</a>
+    </div>
+</div>
+
+<a href="https://t.me/FantasminDox" target="_blank" class="telegram-flotante" title="Contáctanos en Telegram">
+    <i class="fa-brands fa-telegram"></i>
+</a>
+
+<script>
+async function buscar(){
+    let dni = document.getElementById("dni").value.trim();
+    if(dni.length !== 8 || !/^\d+$/.test(dni)){ alert("Ingrese un DNI válido de 8 dígitos"); return; }
+    document.querySelector(".spinner").style.display = "block";
+    document.getElementById("resultado").style.display = "none";
+    try{
+        let r = await fetch("/api/sunat-dni?dni=" + encodeURIComponent(dni));
+        let json = await r.json();
+        document.querySelector(".spinner").style.display = "none";
+        if(!json.success){ alert(json.message || "No encontrado"); return; }
+        let d = (json.data.sunat && json.data.sunat.data) ? json.data.sunat.data : json.data.sunat;
+        let ruc = json.data.ruc_asociado || "";
+        if(!d){ alert("No se encontraron datos SUNAT"); return; }
+        document.getElementById("resultado").style.display = "block";
+        document.getElementById("contenido").innerHTML = renderFicha(d, ruc);
+    }catch(e){
+        document.querySelector(".spinner").style.display = "none";
+        alert("Error: " + e.message);
+    }
+}
+function v(x){ if(x===null||x===undefined||x==="")return "-"; if(x==="false"||x===false)return "-"; if(x==="true"||x===true)return "SÍ"; return x; }
+function dato(e,val){ return `<div class="dato"><b>${e}:</b> ${v(val)}</div>`; }
+function datoVerde(e,val){ return `<div class="dato-verde"><b>${e}:</b> <span>${v(val)}</span></div>`; }
+function renderFicha(d, ruc){
+    let razon = d.razon_social || d.nombre_o_razon_social || "";
+    let ubic = [d.departamento,d.provincia,d.distrito].filter(x=>x&&x!=="-").join(" / ");
+    let h = "";
+    h += dato("Número de RUC", ruc ? `${ruc} - ${razon}` : razon);
+    h += dato("Tipo Contribuyente", d.tipo_contribuyente);
+    h += dato("Nombre Comercial", d.nombre_comercial);
+    h += dato("Fecha de Inscripción", d.fecha_inscripcion);
+    h += datoVerde("Estado del Contribuyente", d.estado);
+    h += datoVerde("Condición del Contribuyente", d.condicion);
+    h += dato("Domicilio Fiscal", d.direccion);
+    h += dato("Ubicación", ubic);
+    h += dato("Actividad Comercio Exterior", d.comercio_exterior);
+    h += dato("Actividad(es) Económica(s)", d.actividad_economica);
+    h += dato("Es Buen Contribuyente", d.es_buen_contribuyente);
+    h += dato("Es Agente de Retención", d.es_agente_retencion);
+    return h;
+}
+</script>
+</body>
+</html>

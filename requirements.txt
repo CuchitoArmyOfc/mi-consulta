@@ -1,0 +1,4 @@
+txt
+flask
+requests
+gunicorn
